@@ -1,0 +1,7 @@
+project_id = "clinic-management"
+
+[functions.register-patient]
+verify_jwt = true
+
+[functions.registration-context]
+verify_jwt = false
