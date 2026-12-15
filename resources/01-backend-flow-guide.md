@@ -51,7 +51,7 @@ The `register-patient` Edge Function and `register_patient_visit` database funct
 
 Use an idempotency key so a browser retry does not create another visit or token. A failed WhatsApp send must not undo the visit.
 
-The Edge Function requires a Supabase Auth access token whose phone is confirmed. It takes the phone from that verified identity rather than trusting a request-body number. The server-side clinic ID, consent version, exact browser origin, Supabase keys and HMAC secret must be configured before deployment.
+The Edge Function requires a Supabase Auth access token whose phone is confirmed. It takes the phone from that verified identity rather than trusting a request-body number. The server-side clinic ID, consent version, explicitly allowed browser origins, Supabase keys and HMAC secrets must be configured before deployment.
 
 The function is configured to require a valid JWT at the Supabase gateway and independently calls Auth to confirm the user's phone. Supabase Auth phone OTP must be configured before the endpoint can be used.
 
@@ -68,10 +68,19 @@ Configure these values as Supabase Edge Function secrets; never expose them as f
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `CLINIC_ID`
 - `CONSENT_VERSION`
-- `APP_ORIGIN` (one exact origin, without a trailing slash)
+- `CONSENT_TEXT`
+- `APP_ORIGIN` (comma-separated exact origins, without trailing slashes or wildcards)
 - `IDEMPOTENCY_HMAC_SECRET` (at least 32 characters; keep stable while idempotency records are retained)
+- `RATE_LIMIT_HMAC_SECRET` (at least 32 characters; used to pseudonymize user and phone identifiers; keep stable or active limits reset on rotation)
+- `REGISTRATION_RATE_LIMIT_USER_MAX` (default `5`)
+- `REGISTRATION_RATE_LIMIT_PHONE_MAX` (default `5`)
+- `REGISTRATION_RATE_LIMIT_WINDOW_SECONDS` (default `600`; valid range `60`-`86400`)
 
-The project also needs a working Supabase phone OTP provider and clinic, active doctor, schedule and registration-slot records. Configure OTP-provider rate limits as well.
+The registration limiter defaults to 5 requests per authenticated user and verified phone in a 10-minute sliding window. It uses Postgres and stores HMAC-derived identifiers, not phone numbers or patient profiles; limiter entries become eligible for bounded cleanup after 24 hours. Identical retries with the same idempotency key and payload are allowed without incrementing the limit. This does not replace OTP-provider or gateway-level protections. Apply the rate-limit migration before deploying `register-patient`.
+
+The registration endpoint caps request bodies at 2 MiB so valid payloads within the configured medical-history and symptom limits are not rejected solely by the transport limit.
+
+The project also needs a working Supabase phone OTP provider and clinic, active doctor, schedule and registration-slot records. Configure OTP-provider rate limits as well; those limits are separate from registration throttling.
 
 #### Registration request contract
 
